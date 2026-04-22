@@ -10,11 +10,29 @@ import shutil
 from qrcode.main import QRCode
 import re
 import socket
+import sys
 import uuid
 
 
-LEGACY_UPLOAD_FOLDER = "uploads"
-STORAGE_ROOT = "storage"
+def resolve_storage_root():
+    manual_root = os.getenv("APP_STORAGE_DIR", "").strip()
+    if manual_root:
+        return manual_root
+
+    if getattr(sys, "frozen", False):
+        # Packaged apps should write to user-writable locations.
+        if sys.platform == "darwin":
+            return os.path.expanduser("~/Library/Application Support/局域网互传")
+        if os.name == "nt":
+            base = os.getenv("LOCALAPPDATA", os.path.expanduser("~"))
+            return os.path.join(base, "局域网互传")
+        return os.path.join(os.path.expanduser("~"), ".local", "share", "局域网互传")
+
+    return "storage"
+
+
+STORAGE_ROOT = resolve_storage_root()
+LEGACY_UPLOAD_FOLDER = "uploads" if not getattr(sys, "frozen", False) else os.path.join(STORAGE_ROOT, "uploads-legacy")
 FILES_FOLDER = os.path.join(STORAGE_ROOT, "files")
 QR_FOLDER = os.path.join(STORAGE_ROOT, "qr")
 INDEX_FILE = os.path.join(STORAGE_ROOT, "index.json")
@@ -266,7 +284,7 @@ def index():
     .preview-icon { position:absolute; right:8px; bottom:8px; width:28px; height:28px; border-radius:50%; background:rgba(15,23,42,.66); color:#fff; display:flex; align-items:center; justify-content:center; font-size:14px; }
     pre { margin:0; padding:8px; border-radius:8px; background:#f8fafc; border:1px solid #eff4fa; max-height:140px; overflow:auto; white-space:pre-wrap; word-break:break-word; font-size:12px; }
     .links { margin-top:8px; display:flex; gap:12px; font-size:13px; align-items:center; flex-wrap:wrap; }
-    .links a { color: var(--primary); text-decoration:none; }
+    .links a { color: var(--primary); text-decoration:none; cursor:pointer; }
     .link-btn { border:none; background:transparent; color:#dc2626; font-size:13px; padding:0; cursor:pointer; width:auto; }
     .link-btn:hover { text-decoration:underline; }
     .progress-wrap { margin-top: 6px; }
@@ -605,7 +623,7 @@ def index():
         event.preventDefault();
         const itemId = deleteBtn.dataset.id;
         if (!itemId) return;
-        if (!window.confirm('确认删除这条历史记录吗？相关文件和二维码会一起删除。')) return;
+        if (!window.confirm(['删除确认', '', '确定要删除这条历史记录吗？', '相关文件和二维码会一起删除。'].join('\\n'))) return;
         try {
           const res = await fetch(`/api/items/${itemId}`, { method: 'DELETE' });
           const data = await res.json();
