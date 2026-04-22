@@ -1,0 +1,11 @@
+.DS_Store
+.idea/
+__pycache__/
+.venv/
+.venv-win/
+build/
+dist/
+storage/
+uploads/
+*.spec
+*.pyc
