@@ -260,10 +260,14 @@ def get_resource_path(relative_path):
 @app.route("/")
 def index():
     dist_dir = get_resource_path("frontend/dist")
-    if os.path.exists(os.path.join(dist_dir, "index.html")):
+    index_path = os.path.join(dist_dir, "index.html")
+    
+    if os.path.exists(index_path):
         return send_from_directory(dist_dir, "index.html")
     
-    return "Frontend not built. Please run 'npm run build' in the frontend folder, or use Vite dev server."
+    # 增加调试信息输出到控制台，方便排查
+    print(f"Error: Frontend index.html not found at: {index_path}")
+    return f"Frontend not built or path error.<br>Searched at: {index_path}<br>Please ensure 'npm run build' was run before packaging."
 
 
 @app.route("/assets/<path:path>")
