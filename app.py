@@ -279,20 +279,27 @@ def get_resource_path(relative_path):
 
 @app.route("/")
 def index():
+    # 尝试在根目录找（打包环境）或者在 frontend/dist 找（开发环境）
     dist_dir = get_resource_path("frontend/dist")
+    # 如果没找到 frontend/dist，尝试直接看当前目录（因为我们刚才在 spec 里平铺了）
+    if not os.path.exists(os.path.join(dist_dir, "index.html")):
+        dist_dir = get_resource_path(".")
+
     index_path = os.path.join(dist_dir, "index.html")
-    
     if os.path.exists(index_path):
         return send_from_directory(dist_dir, "index.html")
     
-    # 增加调试信息输出到控制台，方便排查
-    print(f"Error: Frontend index.html not found at: {index_path}")
-    return f"Frontend not built or path error.<br>Searched at: {index_path}<br>Please ensure 'npm run build' was run before packaging."
+    return f"Frontend not built or path error.<br>Searched at: {index_path}"
 
 
 @app.route("/assets/<path:path>")
 def send_assets(path):
-    dist_dir = get_resource_path("frontend/dist/assets")
+    # 打包后 assets 通常在根目录的 assets 下
+    dist_dir = get_resource_path("assets")
+    # 如果不存在，尝试在 frontend/dist/assets 下找（开发环境）
+    if not os.path.exists(dist_dir):
+        dist_dir = get_resource_path("frontend/dist/assets")
+        
     return send_from_directory(dist_dir, path)
 def build_item_response(item):
     stored_name = ensure_prefixed_path(item["stored_name"], "files")
