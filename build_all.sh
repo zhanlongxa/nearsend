@@ -3,10 +3,16 @@ set -e
 
 echo "1. 正在构建前端 Vue 项目..."
 cd frontend
+npm install
 npm run build
 cd ..
 
-echo "2. 正在安装依赖并清理旧构建..."
+if [ ! -f "frontend/dist/index.html" ]; then
+    echo "错误：前端构建失败，未找到 frontend/dist/index.html"
+    exit 1
+fi
+
+echo "2. 正在准备打包环境..."
 ./.venv/bin/pip install pyinstaller
 rm -rf build dist
 
