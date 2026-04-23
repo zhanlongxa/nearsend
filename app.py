@@ -252,9 +252,29 @@ def get_config():
 
 
 def get_resource_path(relative_path):
-    """ Get absolute path to resource, works for dev and for PyInstaller """
-    base_path = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base_path, relative_path)
+    """ 获取资源绝对路径，兼容开发环境和 PyInstaller 打包环境 """
+    # 候选路径列表
+    candidates = []
+    
+    # 1. PyInstaller 运行时的临时目录 (_MEIPASS)
+    if hasattr(sys, '_MEIPASS'):
+        candidates.append(os.path.join(sys._MEIPASS, relative_path))
+        # macOS 特有：有时资源会在 ../Resources 目录下
+        candidates.append(os.path.join(sys._MEIPASS, "..", "Resources", relative_path))
+        candidates.append(os.path.join(os.path.dirname(sys.executable), "..", "Resources", relative_path))
+
+    # 2. 当前脚本所在目录
+    base_path = os.path.dirname(os.path.abspath(__file__))
+    candidates.append(os.path.join(base_path, relative_path))
+    
+    # 3. 如果是 .app 内部
+    candidates.append(os.path.join(base_path, "..", "Resources", relative_path))
+
+    for path in candidates:
+        if os.path.exists(os.path.join(path, "index.html")) or os.path.exists(path):
+            return path
+            
+    return candidates[0] # 默认返回第一个
 
 
 @app.route("/")
