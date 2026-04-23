@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import shutil
+from urllib.parse import quote
 from qrcode.main import QRCode
 import re
 import socket
@@ -40,6 +41,8 @@ INDEX_FILE = os.path.join(STORAGE_ROOT, "index.json")
 app = Flask(__name__)
 app.config["FILES_FOLDER"] = FILES_FOLDER
 app.config["QR_FOLDER"] = QR_FOLDER
+# 返回的 JSON 里直接输出中文，避免 fileUrl 被显示成 \uXXXX 后误复制
+app.config["JSON_AS_ASCII"] = False
 
 
 def ensure_storage_layout():
@@ -98,7 +101,16 @@ def resolve_storage_path(prefixed_name):
 
 
 def build_file_url(filename):
-    return f"{request.url_root}uploads/{normalize_storage_name(filename)}"
+    """
+    生成分发用的绝对 URL。路径中含中文/空格等时，对每段做百分号编码，
+    这样复制链接或扫码在 Windows / mac / 手机浏览器中行为一致。
+    """
+    normalized = normalize_storage_name(filename)
+    if not normalized:
+        return f"{request.url_root}uploads/"
+    segments = [s for s in normalized.split("/") if s]
+    path_safe = "/".join(quote(seg, safe="") for seg in segments)
+    return f"{request.url_root}uploads/{path_safe}"
 
 
 def build_qr_image(url):
