@@ -252,29 +252,32 @@ def get_config():
 
 
 def get_resource_path(relative_path):
-    """ 获取资源绝对路径，兼容开发环境和 PyInstaller 打包环境 """
-    # 候选路径列表
+    """ 获取资源绝对路径，兼容开发环境和各种打包环境 """
     candidates = []
     
-    # 1. PyInstaller 运行时的临时目录 (_MEIPASS)
+    # 1. 基础路径
     if hasattr(sys, '_MEIPASS'):
+        # PyInstaller 临时目录
         candidates.append(os.path.join(sys._MEIPASS, relative_path))
-        # macOS 特有：有时资源会在 ../Resources 目录下
+        # 往上一级找（应对 Mac Frameworks 目录结构）
         candidates.append(os.path.join(sys._MEIPASS, "..", "Resources", relative_path))
-        candidates.append(os.path.join(os.path.dirname(sys.executable), "..", "Resources", relative_path))
-
-    # 2. 当前脚本所在目录
+    
+    # 2. 基于可执行文件的相对路径
+    exe_dir = os.path.dirname(sys.executable)
+    candidates.append(os.path.join(exe_dir, relative_path))
+    candidates.append(os.path.join(exe_dir, "..", "Resources", relative_path))
+    
+    # 3. 开发环境路径
     base_path = os.path.dirname(os.path.abspath(__file__))
     candidates.append(os.path.join(base_path, relative_path))
     
-    # 3. 如果是 .app 内部
-    candidates.append(os.path.join(base_path, "..", "Resources", relative_path))
-
-    for path in candidates:
-        if os.path.exists(os.path.join(path, "index.html")) or os.path.exists(path):
-            return path
+    # 尝试返回第一个存在的 index.html 所在的父目录
+    for p in candidates:
+        if os.path.exists(os.path.join(p, "index.html")):
+            return p
             
-    return candidates[0] # 默认返回第一个
+    # 如果都没找到 index.html，就返回第一个
+    return candidates[0]
 
 
 @app.route("/")
