@@ -13,11 +13,16 @@ if [ ! -f "frontend/dist/index.html" ]; then
 fi
 
 echo "2. 正在准备打包环境..."
-./.venv/bin/pip install pyinstaller
+# 自动检测 pip 命令
+if command -v pip3 &> /dev/null; then PIP_CMD="pip3"; else PIP_CMD="pip"; fi
+$PIP_CMD install pyinstaller
+
 rm -rf build dist
 
 echo "3. 正在使用 PyInstaller 打包应用..."
-./.venv/bin/pyinstaller --noconfirm 局域网互传.spec
+# 自动检测 pyinstaller 命令
+if command -v pyinstaller &> /dev/null; then PY_CMD="pyinstaller"; else PY_CMD="./.venv/bin/pyinstaller"; fi
+$PY_CMD --noconfirm 局域网互传.spec
 
 echo "4. 正在生成分发压缩包..."
 cd dist
