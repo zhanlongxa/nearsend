@@ -7,5 +7,5 @@ build/
 dist/
 storage/
 uploads/
-*.spec
+# *.spec  <-- 删掉这一行，允许提交
 *.pyc
