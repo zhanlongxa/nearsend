@@ -311,6 +311,31 @@ def index():
     .img-modal-content { max-width:min(96vw,1200px); max-height:90vh; border-radius:12px; background:#0b1220; padding:10px; }
     .img-modal-content img { max-width:100%; max-height:calc(90vh - 20px); display:block; border-radius:8px; }
     .img-modal-close { position:absolute; right:18px; top:14px; border:none; background:rgba(255,255,255,.2); color:#fff; width:36px; height:36px; border-radius:50%; font-size:18px; line-height:1; cursor:pointer; }
+
+    /* Custom Modal */
+    .modal-overlay { position:fixed; inset:0; background:rgba(15,23,42,0.4); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; z-index:10000; padding:20px; animation: fadeIn 0.2s ease; }
+    .modal-overlay.open { display:flex; }
+    .modal-box { background:var(--card); border:1px solid var(--line); border-radius:18px; width:100%; max-width:380px; padding:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1); transform:scale(0.95); transition:transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .modal-overlay.open .modal-box { transform:scale(1); }
+    .modal-title { font-size:18px; font-weight:700; margin-bottom:12px; color:var(--text); }
+    .modal-body { font-size:14px; color:var(--muted); line-height:1.6; margin-bottom:24px; }
+    .modal-footer { display:flex; gap:12px; justify-content:flex-end; }
+    .modal-btn { width:auto; min-width:85px; padding:10px 18px; border-radius:10px; font-size:14px; font-weight:600; cursor:pointer; transition:all 0.15s; border:none; }
+    .modal-btn-cancel { background:#f1f5fb; color:#475569; border:1px solid var(--line); }
+    .modal-btn-cancel:hover { background:#e2e8f0; }
+    .modal-btn-confirm { background:var(--primary); color:#fff; }
+    .modal-btn-confirm:hover { filter:brightness(1.05); box-shadow:0 4px 12px rgba(37,99,235,0.2); }
+    .modal-btn-confirm:active { transform:translateY(1px); }
+
+    /* Toast Notification */
+    #toastContainer { position:fixed; top:20px; left:50%; transform:translateX(-50%); z-index:11000; display:flex; flex-direction:column; gap:10px; pointer-events:none; }
+    .toast { pointer-events:auto; background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 20px; box-shadow:0 10px 15px -3px rgba(0,0,0,0.1); display:flex; align-items:center; gap:10px; min-width:200px; animation: slideInUp 0.3s ease; }
+    .toast.err { border-left:4px solid var(--err); }
+    .toast.ok { border-left:4px solid var(--ok); }
+    .toast-text { font-size:14px; font-weight:500; }
+
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+    @keyframes slideInUp { from { transform:translateY(-20px); opacity:0; } to { transform:translateY(0); opacity:1; } }
     @media (max-width: 920px) {
       .layout { grid-template-columns: 1fr; }
       .left { position: static; }
@@ -395,6 +420,19 @@ def index():
       <img id="imageModalImg" src="" alt="图片预览" />
     </div>
   </div>
+
+  <div id="confirmModal" class="modal-overlay">
+    <div class="modal-box">
+      <div id="confirmTitle" class="modal-title">确认操作</div>
+      <div id="confirmBody" class="modal-body">确定要执行此操作吗？</div>
+      <div class="modal-footer">
+        <button type="button" id="confirmBtnCancel" class="modal-btn modal-btn-cancel">取消</button>
+        <button type="button" id="confirmBtnOk" class="modal-btn modal-btn-confirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer"></div>
 
   <script>
     let allItems = [];
@@ -629,23 +667,62 @@ def index():
       imageModal.setAttribute('aria-hidden', 'true');
       imageModalImg.src = '';
     }
+    function showToast(msg, type = 'ok') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.innerHTML = `<span class="toast-icon">${type === 'ok' ? '✅' : '❌'}</span><span class="toast-text">${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-10px)';
+        el.style.transition = 'all 0.3s ease';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    function customConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirmModal');
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmBody').textContent = message;
+        modal.classList.add('open');
+
+        const cleanup = (result) => {
+          modal.classList.remove('open');
+          document.getElementById('confirmBtnOk').removeEventListener('click', onOk);
+          document.getElementById('confirmBtnCancel').removeEventListener('click', onCancel);
+          resolve(result);
+        };
+        const onOk = () => cleanup(true);
+        const onCancel = () => cleanup(false);
+
+        document.getElementById('confirmBtnOk').addEventListener('click', onOk);
+        document.getElementById('confirmBtnCancel').addEventListener('click', onCancel);
+      });
+    }
+
     document.getElementById('items').addEventListener('click', async (event) => {
       const deleteBtn = event.target.closest('.js-delete-item');
       if (deleteBtn) {
         event.preventDefault();
         const itemId = deleteBtn.dataset.id;
         if (!itemId) return;
-        if (!window.confirm(['删除确认', '', '确定要删除这条历史记录吗？', '相关文件和二维码会一起删除。'].join('\\n'))) return;
+        
+        const confirmed = await customConfirm('删除确认', '确定要删除这条历史记录吗？相关文件和二维码会一起删除。');
+        if (!confirmed) return;
+
         try {
           const res = await fetch(`/api/items/${itemId}`, { method: 'DELETE' });
           const data = await res.json();
           if (!res.ok) {
-            alert(data.error || '删除失败');
+            showToast(data.error || '删除失败', 'err');
             return;
           }
+          showToast('已成功删除记录');
           await fetchItems();
         } catch (error) {
-          alert('删除失败，请稍后再试');
+          showToast('删除失败，请稍后再试', 'err');
         }
         return;
       }
