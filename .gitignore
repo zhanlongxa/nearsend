@@ -5,6 +5,8 @@ __pycache__/
 .venv-win/
 build/
 dist/
+frontend/dist/
+frontend/node_modules/
 storage/
 uploads/
 # *.spec  <-- 删掉这一行，允许提交

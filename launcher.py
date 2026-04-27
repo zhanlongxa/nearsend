@@ -1,5 +1,4 @@
 import os
-import ipaddress
 import socket
 import subprocess
 import sys
@@ -9,46 +8,7 @@ import webbrowser
 
 from waitress import serve
 
-
-def guess_lan_ip():
-    def is_good_lan_ip(ip_text):
-        try:
-            ip_obj = ipaddress.ip_address(ip_text)
-        except ValueError:
-            return False
-        if ip_obj.version != 4:
-            return False
-        if ip_obj.is_loopback or ip_obj.is_link_local:
-            return False
-        # Exclude benchmarking / virtual network range commonly seen on adapters.
-        if ip_obj in ipaddress.ip_network("198.18.0.0/15"):
-            return False
-        return ip_obj.is_private
-
-    # Preferred: route-derived address.
-    try:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.connect(("8.8.8.8", 80))
-        ip = sock.getsockname()[0]
-        sock.close()
-        if is_good_lan_ip(ip):
-            return ip
-    except OSError:
-        pass
-
-    # Fallback: enumerate local IPv4 candidates.
-    candidates = set()
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_DGRAM):
-            candidates.add(info[4][0])
-    except OSError:
-        pass
-
-    for ip in sorted(candidates):
-        if is_good_lan_ip(ip):
-            return ip
-
-    return "127.0.0.1"
+from lan_transfer.services.network import guess_lan_ip
 
 
 def open_browser_later(url):

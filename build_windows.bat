@@ -4,7 +4,23 @@ chcp 65001 >nul
 
 cd /d "%~dp0"
 
-echo [1/4] 创建虚拟环境...
+echo [1/5] 构建前端 Vue 项目...
+cd frontend
+call npm install
+if errorlevel 1 (
+    echo 前端依赖安装失败
+    pause
+    exit /b 1
+)
+call npm run build
+if errorlevel 1 (
+    echo 前端构建失败
+    pause
+    exit /b 1
+)
+cd ..
+
+echo [2/5] 创建虚拟环境...
 if not exist ".venv-win" (
     py -3 -m venv .venv-win
     if errorlevel 1 (
@@ -14,7 +30,7 @@ if not exist ".venv-win" (
     )
 )
 
-echo [2/4] 安装依赖...
+echo [3/5] 安装依赖...
 call ".venv-win\Scripts\python.exe" -m pip install --upgrade pip
 call ".venv-win\Scripts\python.exe" -m pip install -r requirements.txt pyinstaller
 if errorlevel 1 (
@@ -23,15 +39,15 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [3/4] 开始打包 exe...
-call ".venv-win\Scripts\pyinstaller.exe" --noconfirm --windowed --name "局域网互传" launcher.py
+echo [4/5] 开始打包 exe...
+call ".venv-win\Scripts\pyinstaller.exe" --noconfirm --windowed --name "局域网互传" --add-data "frontend\dist;frontend\dist" launcher.py
 if errorlevel 1 (
     echo 打包失败
     pause
     exit /b 1
 )
 
-echo [4/4] 生成发布目录...
+echo [5/5] 生成发布目录...
 if exist "release-win" rmdir /s /q "release-win"
 mkdir "release-win"
 xcopy /e /i /y "dist\局域网互传" "release-win\局域网互传" >nul

@@ -1,6 +1,8 @@
 #!/bin/bash
 set -e
 
+cd "$(dirname "$0")"
+
 echo "1. 正在构建前端 Vue 项目..."
 cd frontend
 npm install
@@ -8,28 +10,32 @@ npm run build
 cd ..
 
 if [ ! -f "frontend/dist/index.html" ]; then
-    echo "错误：前端构建失败，未找到 frontend/dist/index.html"
-    exit 1
+  echo "错误：前端构建失败，未找到 frontend/dist/index.html"
+  exit 1
 fi
 
-echo "2. 正在准备打包环境..."
-# 自动检测 pip 命令
-if command -v pip3 &> /dev/null; then PIP_CMD="pip3"; else PIP_CMD="pip"; fi
-$PIP_CMD install pyinstaller
-
-rm -rf build dist
+echo "2. 正在准备 Python 打包环境..."
+if [ ! -d ".venv" ]; then
+  python3 -m venv .venv
+fi
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt pyinstaller
 
 echo "3. 正在使用 PyInstaller 打包应用..."
-# 自动检测 pyinstaller 命令
-if command -v pyinstaller &> /dev/null; then PY_CMD="pyinstaller"; else PY_CMD="./.venv/bin/pyinstaller"; fi
-$PY_CMD --noconfirm 局域网互传.spec
+rm -rf build dist
+.venv/bin/pyinstaller \
+  --noconfirm \
+  --windowed \
+  --name "局域网互传" \
+  --add-data "frontend/dist:frontend/dist" \
+  launcher.py
 
 echo "4. 正在生成分发压缩包..."
 cd dist
 if [[ "$OSTYPE" == "darwin"* ]]; then
-    zip -r 局域网互传-mac.zip 局域网互传.app
+  zip -r "局域网互传-mac.zip" "局域网互传.app"
 else
-    zip -r 局域网互传-win.zip 局域网互传
+  zip -r "局域网互传-win.zip" "局域网互传"
 fi
 
 echo "构建完成！"
