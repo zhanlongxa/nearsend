@@ -1,0 +1,52 @@
+import os
+
+from flask import Blueprint, send_from_directory
+
+from ..config import PATHS, get_resource_path
+from ..storage import normalize_storage_name
+
+static_bp = Blueprint("static_pages", __name__)
+
+
+def frontend_dist_dir():
+    candidates = [
+        get_resource_path(os.path.join("frontend", "dist")),
+        get_resource_path("."),
+    ]
+    for candidate in candidates:
+        if os.path.exists(os.path.join(candidate, "index.html")):
+            return candidate
+    return candidates[0]
+
+
+@static_bp.route("/")
+def index():
+    dist_dir = frontend_dist_dir()
+    index_path = os.path.join(dist_dir, "index.html")
+    if os.path.exists(index_path):
+        return send_from_directory(dist_dir, "index.html")
+
+    return (
+        "前端页面尚未构建，请先在 frontend 目录执行 npm install && npm run build。",
+        503,
+    )
+
+
+@static_bp.route("/assets/<path:path>")
+def assets(path):
+    dist_dir = frontend_dist_dir()
+    assets_dir = os.path.join(dist_dir, "assets")
+    if not os.path.exists(assets_dir):
+        assets_dir = get_resource_path("assets")
+    return send_from_directory(assets_dir, path)
+
+
+@static_bp.route("/uploads/<path:filename>")
+def uploaded_file(filename):
+    normalized = normalize_storage_name(filename)
+    if normalized.startswith("files/"):
+        return send_from_directory(PATHS.files_folder, normalized[len("files/") :], as_attachment=False)
+    if normalized.startswith("qr/"):
+        return send_from_directory(PATHS.qr_folder, normalized[len("qr/") :], as_attachment=False)
+
+    return send_from_directory(PATHS.legacy_upload_folder, normalized, as_attachment=False)
