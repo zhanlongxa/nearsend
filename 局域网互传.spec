@@ -1,16 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Build Version: 1.1.0 (Forced Update)
 
 
 a = Analysis(
     ['launcher.py'],
     pathex=[],
     binaries=[],
-    datas=[
-        ('frontend/dist/index.html', '.'),
-        ('frontend/dist/assets', 'assets'),
-        ('frontend/dist/favicon.svg', '.'),
-    ],
+    datas=[('frontend/dist', 'frontend/dist')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -37,6 +32,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon=['icon.icns'],
 )
 coll = COLLECT(
     exe,

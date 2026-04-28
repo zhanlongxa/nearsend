@@ -40,7 +40,7 @@ if errorlevel 1 (
 )
 
 echo [4/5] 开始打包 exe...
-call ".venv-win\Scripts\pyinstaller.exe" --noconfirm --windowed --name "局域网互传" --add-data "frontend\dist;frontend\dist" launcher.py
+call ".venv-win\Scripts\pyinstaller.exe" --noconfirm --windowed --name "局域网互传" --icon "app_icon.ico" --add-data "frontend\dist;frontend\dist" launcher.py
 if errorlevel 1 (
     echo 打包失败
     pause

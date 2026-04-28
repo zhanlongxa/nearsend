@@ -23,10 +23,15 @@ fi
 
 echo "3. 正在使用 PyInstaller 打包应用..."
 rm -rf build dist
+ICON_FILE="app_icon.ico"
+if [[ "$OSTYPE" == "darwin"* ]]; then
+  ICON_FILE="icon.icns"
+fi
 .venv/bin/pyinstaller \
   --noconfirm \
   --windowed \
   --name "局域网互传" \
+  --icon "$ICON_FILE" \
   --add-data "frontend/dist:frontend/dist" \
   launcher.py
 

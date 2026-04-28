@@ -74,6 +74,7 @@ def generate_text_qr():
         {
             "textUrl": build_file_url(item["stored_name"], request.url_root),
             "qrCodeUrl": build_file_url(item["qr_name"], request.url_root),
+            "qrTargetUrl": item.get("qr_target_url", build_file_url(item["stored_name"], request.url_root)),
             "item": build_item_response(item, request.url_root),
         }
     )

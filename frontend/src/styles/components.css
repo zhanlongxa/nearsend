@@ -242,6 +242,13 @@
   flex-wrap: wrap;
 }
 
+.qr-target-hint {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
 .link-btn {
   border: none;
   background: transparent;

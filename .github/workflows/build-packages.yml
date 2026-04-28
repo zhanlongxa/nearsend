@@ -40,7 +40,7 @@ jobs:
 
       - name: Build macOS app
         run: |
-          pyinstaller --noconfirm --windowed --name "局域网互传" --add-data "frontend/dist:frontend/dist" launcher.py
+          pyinstaller --noconfirm --windowed --name "局域网互传" --icon "icon.icns" --add-data "frontend/dist:frontend/dist" launcher.py
           cat > "dist/使用说明.txt" <<'EOF'
           局域网互传（macOS 版）使用说明
           ===========================
@@ -90,7 +90,7 @@ jobs:
       - name: Build Windows app
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --windowed --name "局域网互传" --add-data "frontend/dist;frontend/dist" launcher.py
+          pyinstaller --noconfirm --windowed --name "局域网互传" --icon "app_icon.ico" --add-data "frontend/dist;frontend/dist" launcher.py
           New-Item -ItemType Directory -Force -Path "release-win\局域网互传" | Out-Null
           Copy-Item -Recurse -Force "dist\局域网互传\*" "release-win\局域网互传\"
           Copy-Item -Force "windows_readme.txt" "release-win\使用说明.txt"
