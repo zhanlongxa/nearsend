@@ -32,6 +32,16 @@ def index():
     )
 
 
+@static_bp.route("/<path:filename>")
+def root_files(filename):
+    # 处理像 /app_icon.png, /favicon.ico 这样的根目录静态文件
+    dist_dir = frontend_dist_dir()
+    file_path = os.path.join(dist_dir, filename)
+    if os.path.isfile(file_path):
+        return send_from_directory(dist_dir, filename)
+    return "Not found", 404
+
+
 @static_bp.route("/assets/<path:path>")
 def assets(path):
     dist_dir = frontend_dist_dir()
