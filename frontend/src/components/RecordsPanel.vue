@@ -25,7 +25,7 @@
     </div>
 
     <div class="stats">当前显示 {{ items.length }} 条记录</div>
-    <div v-if="loading" class="empty">正在加载记录...</div>
+    <div v-if="loading && !items.length" class="empty">正在加载记录...</div>
     <div v-else-if="items.length" class="grid">
       <RecordCard
         v-for="item in items"

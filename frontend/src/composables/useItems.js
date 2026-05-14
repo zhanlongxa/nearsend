@@ -6,15 +6,20 @@ export function useItems({ showToast } = {}) {
   const loading = ref(false)
   let pollTimer = null
 
-  async function refreshItems() {
-    loading.value = true
+  async function refreshItems({ silent } = {}) {
+    const useSilent = silent ?? items.value.length > 0
+    if (!useSilent) {
+      loading.value = true
+    }
     try {
       const data = await listItems()
       items.value = data.items || []
     } catch (error) {
       showToast?.(error.message || '加载记录失败', 'err')
     } finally {
-      loading.value = false
+      if (!useSilent) {
+        loading.value = false
+      }
     }
   }
 
