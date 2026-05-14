@@ -33,6 +33,7 @@
         :item="item"
         @preview="$emit('preview', $event)"
         @delete="$emit('delete', $event)"
+        @copy-text="$emit('copy-text', $event)"
       />
     </div>
     <div v-else class="empty">暂无匹配记录，换个筛选试试。</div>
@@ -58,7 +59,7 @@ defineProps({
   },
 })
 
-defineEmits(['update:activeKind', 'update:searchQuery', 'preview', 'delete'])
+defineEmits(['update:activeKind', 'update:searchQuery', 'preview', 'delete', 'copy-text'])
 
 const kinds = [
   { value: 'all', label: '全部' },

@@ -22,6 +22,7 @@
         :loading="loading"
         @preview="openPreview"
         @delete="handleDelete"
+        @copy-text="handleCopyText"
       />
     </div>
 
@@ -92,6 +93,11 @@ async function handleDelete(item) {
   } catch (error) {
     showToast(error.message || '删除失败，请稍后再试', 'err')
   }
+}
+
+function handleCopyText({ ok, scope = 'line' }) {
+  const successMessage = scope === 'all' ? '已复制全部到剪贴板' : '已复制该行到剪贴板'
+  showToast(ok ? successMessage : '复制失败，请稍后再试', ok ? 'ok' : 'err')
 }
 
 function onKeydown(event) {

@@ -267,6 +267,34 @@
   text-decoration: underline;
 }
 
+.text-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.text-line {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.text-line-content {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  max-height: none;
+}
+
+.text-line-copy {
+  flex-shrink: 0;
+  width: auto;
+  min-width: 64px;
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
 .progress-wrap {
   margin-top: 6px;
 }
