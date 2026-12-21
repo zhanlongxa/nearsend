@@ -536,3 +536,33 @@
     opacity: 1;
   }
 }
+
+/* Calm teal surfaces and generous controls inspired by LocalSend. */
+:root { --bg: #f5f8f7; --primary: #008577; --line: #e1e9e5; --text: #17332e; --muted: #627770; }
+.container { max-width: 1240px; padding: 28px; }
+.card { border-radius: 24px; padding: 24px; box-shadow: 0 4px 24px #143f3010; }
+.hero { background: #e0f4ec; border: none; }
+.hero h1 { font-size: 30px; letter-spacing: -1px; }
+button, input, textarea { border-radius: 14px; min-height: 44px; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #00a891; outline-offset: 3px; }
+.file-picker-btn { min-height: 160px; background: #edf8f3; border-color: #8dcabc; border-radius: 20px; }
+.file-picker-btn:hover { background: #dff2e9; border-color: var(--primary); }
+.toolbar { background: #eef4f1; border: none; border-radius: 18px; }
+.chip.active { box-shadow: none; }
+.item { padding: 18px; border-radius: 20px; background: white; }
+.badge { background: #e7f3ed; color: #256352; }
+.text-lines { max-height: 280px; overflow: auto; }
+.links { gap: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.link-btn { min-height: 44px; }
+.qr { border-radius: 16px; }
+@media (max-width: 700px) {
+ .container { padding: 12px 12px 88px; }
+ .card { padding: 18px; border-radius: 20px; }
+ .layout { display: block; }
+ .mobile-nav { display: flex !important; position: fixed; bottom: 12px; left: 12px; right: 12px; gap: 8px; padding: 8px; background: #e0f4ec; border-radius: 22px; z-index: 100; box-shadow: 0 4px 24px #17332e22; }
+ .mobile-nav button { background: transparent; color: var(--text); }
+ .mobile-nav button.active { background: var(--primary); color: white; }
+ .mobile-hidden { display: none; }
+ .grid { grid-template-columns: minmax(0, 1fr); }
+}
+.mobile-nav { display: none; }

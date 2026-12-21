@@ -153,6 +153,7 @@ def qr_target(item, url_root):
 def build_item_response(item, url_root):
     return {
         "id": item["id"], "kind": item["kind"], "keyword": item.get("keyword", ""),
+        "previewUrl": f"{request.url_root}uploads/{quote(item['stored_name'], safe='/')}",
         "originalName": item["original_name"], "fileUrl": build_file_url(item["stored_name"], request.url_root),
         "qrCodeUrl": f"{request.url_root}api/items/{quote(item['id'], safe='')}/qr",
         "qrTargetUrl": qr_target(item, url_root),

@@ -1,14 +1,14 @@
 <template>
   <div class="item">
     <div class="item-top">
-      <span class="badge">{{ item.kind }}</span>
+      <span class="badge">{{ { image: '图片', text: '文字', file: '文件' }[item.kind] }}</span>
       <span v-if="item.keyword" class="badge">{{ item.keyword }}</span>
     </div>
     <div class="name">{{ item.originalName }}</div>
     <div class="meta">大小：{{ item.sizeReadable }} | 时间：{{ item.createdAt }}</div>
 
-    <button v-if="item.kind === 'image'" type="button" class="preview-wrap" @click="$emit('preview', item.fileUrl)">
-      <img class="preview-img" :src="item.fileUrl" :alt="item.originalName" loading="lazy" />
+    <button v-if="item.kind === 'image'" type="button" class="preview-wrap" @click="$emit('preview', item.previewUrl || item.fileUrl)">
+      <img class="preview-img" :src="item.previewUrl || item.fileUrl" :alt="item.originalName" loading="lazy" />
       <span class="preview-icon">查看</span>
     </button>
     <div v-else-if="item.kind === 'text'" class="text-lines">

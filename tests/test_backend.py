@@ -57,6 +57,19 @@ class TransferTests(unittest.TestCase):
         parsed = urlsplit(url)
         return parsed.path + ("?" + parsed.query if parsed.query else "")
 
+    def test_preview_address_is_stable_and_requires_pairing(self):
+        item = self.upload("test.txt")
+        first = self.client.get("/api/items").get_json()["items"][0]
+        second = self.client.get("/api/items").get_json()["items"][0]
+        self.assertEqual(first["previewUrl"], second["previewUrl"])
+        self.assertNotIn("share=", first["previewUrl"])
+        path = urlsplit(first["previewUrl"]).path
+        self.assertEqual(self.app.test_client().get(path).status_code, 401)
+        response = self.client.get(path)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("private", response.headers["Cache-Control"])
+        response.close()
+
     def test_concurrent_uploads_and_texts_keep_every_record(self):
         def submit(index):
             with self.app.test_client() as client:

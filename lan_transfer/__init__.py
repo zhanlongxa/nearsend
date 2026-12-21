@@ -54,7 +54,9 @@ def create_app(test_config=None):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["X-Frame-Options"] = "DENY"
-        if request.path.startswith(("/api/", "/uploads/")):
+        if request.path.startswith("/uploads/") and not request.args.get("share") and response.status_code == 200:
+            response.headers["Cache-Control"] = "private, max-age=300"
+        elif request.path.startswith(("/api/", "/uploads/")):
             response.headers["Cache-Control"] = "no-store"
         return response
 
