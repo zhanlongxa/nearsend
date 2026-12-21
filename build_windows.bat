@@ -6,7 +6,7 @@ cd /d "%~dp0"
 
 echo [1/5] 构建前端 Vue 项目...
 cd frontend
-call npm install
+call npm ci
 if errorlevel 1 (
     echo 前端依赖安装失败
     pause

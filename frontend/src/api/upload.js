@@ -2,6 +2,7 @@ export function uploadFile(file, keyword, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', '/upload')
+    xhr.timeout = 10 * 60 * 1000
 
     xhr.upload.onprogress = event => {
       if (event.lengthComputable) {
@@ -26,6 +27,8 @@ export function uploadFile(file, keyword, onProgress) {
     }
 
     xhr.onerror = () => reject(new Error(`${file.name} 网络错误`))
+    xhr.ontimeout = () => reject(new Error(`${file.name} 上传超时，请重试`))
+    xhr.onabort = () => reject(new Error(`${file.name} 上传已取消`))
 
     const formData = new FormData()
     formData.append('files', file)

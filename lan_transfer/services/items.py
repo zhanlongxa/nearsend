@@ -1,196 +1,178 @@
-import mimetypes
 import os
 import re
 import uuid
+import warnings
 from datetime import datetime
-from urllib.parse import quote
+from urllib.parse import quote, urlencode, urlsplit
 
-from ..config import PATHS
-from ..storage import (
-    add_item_record,
-    delete_item_files,
-    ensure_prefixed_path,
-    load_items,
-    normalize_storage_name,
-    resolve_storage_path,
-    save_items,
-    secure_unicode_filename,
-)
+from flask import current_app, request
+from PIL import Image, UnidentifiedImageError
+
+from ..config import get_paths
+from ..security import download_token, pairing_url
+from ..storage import add_item_records, delete_item_files, delete_item_record, load_items, normalize_storage_name
 from .network import guess_lan_ip
-from .qr import build_qr_data_url, save_qr_for_url
+from .qr import build_qr_data_url
 
 
 TEXT_EXTENSIONS = {".txt", ".md", ".json", ".log", ".csv"}
-HTTP_URL_PATTERN = re.compile(r"^https?://\S+$", re.IGNORECASE)
-WWW_URL_PATTERN = re.compile(r"^www\.\S+\.\S+$", re.IGNORECASE)
+RASTER_FORMATS = {"PNG": "image/png", "JPEG": "image/jpeg", "GIF": "image/gif", "WEBP": "image/webp", "BMP": "image/bmp", "TIFF": "image/tiff", "ICO": "image/x-icon"}
+
+
+def public_base_url():
+    configured = current_app.config["PUBLIC_BASE_URL"]
+    if configured:
+        return configured.rstrip("/") + "/"
+    parsed = urlsplit(request.url_root)
+    host = parsed.hostname
+    if os.getenv("APP_LAN_IP") or host in ("127.0.0.1", "localhost", "::1", "0.0.0.0"):
+        host = guess_lan_ip()
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        return f"{parsed.scheme}://{host}:{port}/"
+    return request.url_root
 
 
 def build_file_url(filename, url_root):
-    normalized = normalize_storage_name(filename)
-    if not normalized:
-        return f"{url_root}uploads/"
-
-    segments = [segment for segment in normalized.split("/") if segment]
-    path_safe = "/".join(quote(segment, safe="") for segment in segments)
-    return f"{url_root}uploads/{path_safe}"
+    name = normalize_storage_name(filename)
+    path = "/".join(quote(segment, safe="") for segment in name.split("/"))
+    return f"{url_root}uploads/{path}?{urlencode({'share': download_token(name)})}"
 
 
-def build_config_payload(url_root, current_host, current_port):
-    lan_ip = guess_lan_ip()
-    lan_url = f"http://{lan_ip}:{current_port}/"
-    if current_host not in ["127.0.0.1", "localhost"]:
-        lan_url = url_root
-
-    return {
-        "lanUrl": lan_url,
-        "entryQrDataUrl": build_qr_data_url(lan_url),
-    }
-
-
-def detect_item_kind(filename, mime_type):
-    if mime_type and mime_type.startswith("image/"):
-        return "image"
-
-    ext = os.path.splitext(filename)[1].lower()
-    if ext in TEXT_EXTENSIONS:
-        return "text"
-    return "file"
+def build_config_payload():
+    base = public_base_url()
+    entry = pairing_url(base)
+    return {"lanUrl": entry, "baseUrl": base, "entryQrDataUrl": build_qr_data_url(entry)}
 
 
 def normalize_text_link(text):
     value = text.strip()
-    if HTTP_URL_PATTERN.match(value):
-        return value
-    if WWW_URL_PATTERN.match(value):
-        return f"https://{value}"
+    if value.lower().startswith("www."):
+        value = "https://" + value
+    if re.search(r"\s", value):
+        return ""
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme.lower() in ("http", "https") and parsed.hostname:
+            return value
+    except ValueError:
+        pass
     return ""
 
 
-def create_item_from_uploaded_file(uploaded_file, keyword, url_root):
-    safe_name = secure_unicode_filename(uploaded_file.filename) or f"file-{uuid.uuid4()}"
-    stored_name = f"{keyword + '-' if keyword else ''}{uuid.uuid4()}-{safe_name}"
-    file_path = os.path.join(PATHS.files_folder, stored_name)
-    uploaded_file.save(file_path)
+def read_external_link(path):
+    try:
+        with open(path, encoding="utf-8", errors="strict") as file:
+            text = file.read(current_app.config["MAX_TEXT_LENGTH"] + 1)
+        if len(text) <= current_app.config["MAX_TEXT_LENGTH"]:
+            return normalize_text_link(text)
+    except (OSError, UnicodeError):
+        pass
+    return ""
 
-    mime_type, _ = mimetypes.guess_type(stored_name)
-    kind = detect_item_kind(stored_name, mime_type)
-    size = os.path.getsize(file_path)
-    file_storage_name = f"files/{stored_name}"
-    file_url = build_file_url(file_storage_name, url_root)
-    qr_name = save_qr_for_url(file_url, prefix=(keyword or "file"))
-    text_preview = read_text_preview(file_path) if kind == "text" else ""
 
-    item = {
-        "id": str(uuid.uuid4()),
-        "kind": kind,
-        "keyword": keyword,
-        "original_name": safe_name,
-        "stored_name": file_storage_name,
-        "qr_name": qr_name,
-        "size_readable": f"{round(size / 1024, 2)} KB",
+def inspect_file(path, original_name):
+    # Neither the extension nor the multipart Content-Type establishes safety.
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(path) as image:
+                mime_type = RASTER_FORMATS.get(image.format)
+                image.verify()
+                if mime_type:
+                    return "image", mime_type
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning):
+        pass
+    if os.path.splitext(original_name)[1].lower() in TEXT_EXTENSIONS:
+        return "text", "text/plain"
+    return "file", "application/octet-stream"
+
+
+def _record(path, original_name, keyword, item_id):
+    kind, mime = inspect_file(path, original_name)
+    size = os.path.getsize(path)
+    return {
+        "id": item_id, "kind": kind, "mime_type": mime, "keyword": keyword,
+        "original_name": original_name, "stored_name": "files/" + os.path.basename(path),
+        "size_bytes": size, "size_readable": f"{round(size / 1024, 2)} KB",
         "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "text_preview": text_preview,
+        "text_preview": read_text_preview(path) if kind == "text" else "",
+        "external_url": read_external_link(path) if kind == "text" else "",
     }
-    add_item_record(item)
-    return item
 
 
-def create_text_item(text, keyword, url_root):
-    safe_prefix = keyword if keyword else "text"
-    text_name = f"{safe_prefix}-{uuid.uuid4()}.txt"
-    text_path = os.path.join(PATHS.files_folder, text_name)
-    with open(text_path, "w", encoding="utf-8") as text_file:
-        text_file.write(text)
+def create_uploaded_items(files, keyword):
+    pending, paths = [], []
+    try:
+        for uploaded in files:
+            item_id = str(uuid.uuid4())
+            original_name = uploaded.filename.replace("\\", "/").rsplit("/", 1)[-1]
+            path = os.path.join(get_paths().files_folder, item_id)
+            paths.append(path)
+            uploaded.save(path)
+            pending.append(_record(path, original_name, keyword, item_id))
+        add_item_records(pending)
+        return pending
+    except Exception:
+        for path in paths:
+            try:
+                os.remove(path)
+            except FileNotFoundError:
+                pass
+        raise
 
-    stored_name = f"files/{text_name}"
-    text_url = build_file_url(stored_name, url_root)
-    qr_target_url = normalize_text_link(text) or text_url
-    qr_name = save_qr_for_url(qr_target_url, prefix=safe_prefix)
-    size = os.path.getsize(text_path)
 
-    item = {
-        "id": str(uuid.uuid4()),
-        "kind": "text",
-        "keyword": keyword,
-        "original_name": text_name,
-        "stored_name": stored_name,
-        "qr_name": qr_name,
-        "qr_target_url": qr_target_url,
-        "size_readable": f"{round(size / 1024, 2)} KB",
-        "created_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        "text_preview": text[:500],
-    }
-    add_item_record(item)
-    return item
+def create_text_item(text, keyword):
+    item_id = str(uuid.uuid4())
+    path = os.path.join(get_paths().files_folder, item_id)
+    try:
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(text)
+        item = _record(path, f"text-{item_id}.txt", keyword, item_id)
+        add_item_records([item])
+        return item
+    except Exception:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def list_item_responses(url_root):
     return [build_item_response(item, url_root) for item in load_items()]
 
 
+def qr_target(item, url_root):
+    # Link oversized URLs to their full text file instead of truncating them.
+    external = item.get("external_url", "")
+    if external and len(external.encode("utf-8")) <= 1800:
+        return external
+    return build_file_url(item["stored_name"], url_root)
+
+
 def build_item_response(item, url_root):
-    stored_name = ensure_prefixed_path(item["stored_name"], "files")
-    qr_name = ensure_prefixed_path(item["qr_name"], "qr")
-    text_preview = item.get("text_preview", "")
-    if item.get("kind") == "text" and not text_preview:
-        file_path = resolve_storage_path(stored_name)
-        if file_path and os.path.isfile(file_path):
-            text_preview = read_text_preview(file_path)
-
-    qr_target_url = item.get("qr_target_url", "")
-    text_link = normalize_text_link(text_preview) if item.get("kind") == "text" else ""
-    if text_link and qr_target_url != text_link:
-        qr_target_url = text_link
-        item["qr_target_url"] = qr_target_url
-        item["qr_name"] = save_qr_for_url(qr_target_url, prefix=(item.get("keyword") or "text"))
-        qr_name = item["qr_name"]
-        persist_item_update(item)
-
     return {
-        "id": item["id"],
-        "kind": item["kind"],
-        "keyword": item.get("keyword", ""),
-        "originalName": item["original_name"],
-        "fileUrl": build_file_url(stored_name, url_root),
-        "qrCodeUrl": build_file_url(qr_name, url_root),
-        "qrTargetUrl": qr_target_url or build_file_url(stored_name, url_root),
-        "sizeReadable": item["size_readable"],
-        "createdAt": item["created_at"],
-        "textPreview": text_preview,
+        "id": item["id"], "kind": item["kind"], "keyword": item.get("keyword", ""),
+        "originalName": item["original_name"], "fileUrl": build_file_url(item["stored_name"], request.url_root),
+        "qrCodeUrl": f"{request.url_root}api/items/{quote(item['id'], safe='')}/qr",
+        "qrTargetUrl": qr_target(item, url_root),
+        "isExternalLink": bool(item.get("external_url")) and len(item["external_url"].encode("utf-8")) <= 1800,
+        "sizeReadable": item["size_readable"], "createdAt": item["created_at"],
+        "textPreview": item.get("text_preview", ""),
     }
 
 
-def persist_item_update(updated_item):
-    items = load_items()
-    for index, item in enumerate(items):
-        if item.get("id") == updated_item.get("id"):
-            items[index] = updated_item
-            save_items(items)
-            return
-
-
 def delete_item(item_id):
-    items = load_items()
-    target = None
-    remaining = []
-
-    for item in items:
-        if item.get("id") == item_id and target is None:
-            target = item
-        else:
-            remaining.append(item)
-
+    target = delete_item_record(item_id)
     if target is None:
         return False
-
     delete_item_files(target)
-    save_items(remaining)
     return True
 
 
-def read_text_preview(file_path):
+def read_text_preview(path):
     try:
-        with open(file_path, "r", encoding="utf-8", errors="ignore") as text_file:
-            return text_file.read(500)
+        with open(path, encoding="utf-8", errors="replace") as file:
+            return file.read(500)
     except OSError:
         return ""

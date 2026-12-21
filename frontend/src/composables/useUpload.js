@@ -54,6 +54,7 @@ export function useUpload({ refreshItems, showToast } = {}) {
     uploading.value = false
     showToast?.(failCount ? '部分文件上传失败' : '上传完成', failCount ? 'err' : 'ok')
     await refreshItems?.()
+    return { ok: failCount === 0, successCount, failCount }
   }
 
   return {

@@ -9,11 +9,11 @@
           <span class="file-picker-title">点击选择文件</span>
           <span class="file-picker-sub">支持多选（图片/文档/其他文件）</span>
         </label>
-        <input id="fileInput" ref="fileInput" type="file" multiple required @change="updateFileText" />
+        <input id="fileInput" ref="fileInput" type="file" multiple required :disabled="uploading" @change="updateFileText" />
         <div class="file-picker-text">{{ filePickerText }}</div>
       </div>
       <div class="field">
-        <input v-model="keyword" type="text" placeholder="标签（可选）" />
+        <input v-model="keyword" type="text" placeholder="标签（可选）" maxlength="80" :disabled="uploading" />
       </div>
       <button type="submit" :disabled="uploading">{{ uploading ? '上传中...' : '开始上传' }}</button>
     </form>

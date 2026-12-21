@@ -8,7 +8,7 @@
     <div class="meta">大小：{{ item.sizeReadable }} | 时间：{{ item.createdAt }}</div>
 
     <button v-if="item.kind === 'image'" type="button" class="preview-wrap" @click="$emit('preview', item.fileUrl)">
-      <img class="preview-img" :src="item.fileUrl" :alt="item.originalName" />
+      <img class="preview-img" :src="item.fileUrl" :alt="item.originalName" loading="lazy" />
       <span class="preview-icon">查看</span>
     </button>
     <div v-else-if="item.kind === 'text'" class="text-lines">
@@ -18,11 +18,16 @@
           type="button"
           class="text-line-copy"
           :disabled="copyingLine === index"
-          @click="handleCopyLine(line, index)"
+          @click="handleCopyLine(index)"
         >
           {{ copyingLine === index ? '复制中...' : '复制' }}
         </button>
       </div>
+      <button v-if="!textLoaded" type="button" class="link-btn" :disabled="loadingText" @click="expandText">
+        {{ loadingText ? '加载中...' : '展开全文' }}
+      </button>
+      <p v-if="textError" role="alert">{{ textError }}</p>
+      <p v-if="textLoaded && allLines.length > 200" class="muted">仅展示前 200 行，“全部复制”包含完整文本。</p>
     </div>
     <div v-else class="muted">文件预览不可用</div>
     <div v-if="isExternalQrTarget" class="qr-target-hint">
@@ -30,8 +35,8 @@
     </div>
 
     <div class="links">
-      <a :href="item.fileUrl" target="_blank">打开/下载</a>
-      <a v-if="isExternalQrTarget" :href="item.qrTargetUrl" target="_blank">打开链接</a>
+      <a :href="item.fileUrl" target="_blank" rel="noopener noreferrer">打开/下载</a>
+      <a v-if="isExternalQrTarget" :href="item.qrTargetUrl" target="_blank" rel="noopener noreferrer">打开链接</a>
       <button
         v-if="item.kind === 'text'"
         type="button"
@@ -48,7 +53,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { copyTextValue, loadTextRecord, splitTextLines } from '../composables/useCopyText'
 
 const props = defineProps({
@@ -60,36 +65,49 @@ const props = defineProps({
 
 const emit = defineEmits(['preview', 'delete', 'copy-text'])
 
-const textLines = ref([])
-const fullText = ref('')
+const fullText = ref(null)
+const textLoaded = computed(() => fullText.value !== null)
+const loadingText = ref(false)
+const textError = ref('')
+const allLines = computed(() => splitTextLines(fullText.value ?? props.item.textPreview ?? ''))
+const textLines = computed(() => allLines.value.slice(0, 200))
 const copyingLine = ref(null)
 const copyingAll = ref(false)
 
 const isExternalQrTarget = computed(() => {
-  return props.item.qrTargetUrl && props.item.qrTargetUrl !== props.item.fileUrl
+  return props.item.isExternalLink === true
 })
 
-onMounted(async () => {
-  if (props.item.kind !== 'text') return
-
-  textLines.value = splitTextLines(props.item.textPreview || '')
-  fullText.value = props.item.textPreview || ''
-
-  try {
-    const text = await loadTextRecord(props.item)
-    fullText.value = text
-    textLines.value = splitTextLines(text)
-  } catch {
-    // Keep preview lines when the full file cannot be loaded.
+let textRequest = null
+async function ensureFullText() {
+  if (textLoaded.value) return fullText.value
+  if (!textRequest) {
+    textRequest = loadTextRecord(props.item).then(text => {
+      fullText.value = text
+      return text
+    }).finally(() => { textRequest = null })
   }
-})
+  return textRequest
+}
+
+async function expandText() {
+  loadingText.value = true
+  textError.value = ''
+  try {
+    await ensureFullText()
+  } catch (error) {
+    textError.value = error.message || '全文加载失败，请重试'
+  } finally {
+    loadingText.value = false
+  }
+}
 
 async function handleCopyAll() {
   if (copyingAll.value || copyingLine.value !== null) return
 
   copyingAll.value = true
   try {
-    const text = fullText.value || (await loadTextRecord(props.item))
+    const text = await ensureFullText()
     await copyTextValue(text)
     emit('copy-text', { ok: true, scope: 'all' })
   } catch {
@@ -99,12 +117,14 @@ async function handleCopyAll() {
   }
 }
 
-async function handleCopyLine(line, index) {
+async function handleCopyLine(index) {
   if (copyingLine.value !== null || copyingAll.value) return
 
   copyingLine.value = index
   try {
-    await copyTextValue(line)
+    // The final preview line may have been cut at character 500.
+    const text = await ensureFullText()
+    await copyTextValue(splitTextLines(text)[index] ?? '')
     emit('copy-text', { ok: true, scope: 'line' })
   } catch {
     emit('copy-text', { ok: false, scope: 'line' })

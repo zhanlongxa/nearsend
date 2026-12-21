@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 
 echo "1. 正在构建前端 Vue 项目..."
 cd frontend
-npm install
+npm ci
 npm run build
 cd ..
 

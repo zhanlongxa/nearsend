@@ -38,6 +38,7 @@ class AppPaths:
     files_folder: str
     qr_folder: str
     index_file: str
+    database_file: str
 
 
 def build_paths():
@@ -53,7 +54,11 @@ def build_paths():
         files_folder=os.path.join(storage_root, "files"),
         qr_folder=os.path.join(storage_root, "qr"),
         index_file=os.path.join(storage_root, "index.json"),
+        database_file=os.path.join(storage_root, "items.sqlite3"),
     )
 
 
-PATHS = build_paths()
+def get_paths():
+    from flask import current_app
+
+    return current_app.config["STORAGE_PATHS"]

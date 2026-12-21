@@ -8,7 +8,8 @@
       <img class="qr" :src="config.entryQrDataUrl" alt="入口二维码" />
       <div>
         <div class="muted">手机扫码打开</div>
-        <div><a :href="config.lanUrl" target="_blank">{{ config.lanUrl }}</a></div>
+        <div><a :href="config.lanUrl" target="_blank" rel="noopener noreferrer">{{ config.baseUrl }}</a></div>
+        <div class="muted">入口二维码可授权设备访问，请仅向可信设备展示。</div>
       </div>
     </div>
   </div>

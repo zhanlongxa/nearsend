@@ -16,6 +16,6 @@ async function readJson(response) {
   try {
     return JSON.parse(text)
   } catch {
-    return {}
+    throw new Error('服务响应格式错误，请检查服务是否正常运行')
   }
 }

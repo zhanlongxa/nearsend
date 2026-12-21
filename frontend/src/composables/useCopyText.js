@@ -1,16 +1,9 @@
 async function readTextRecord(item) {
-  let text = item.textPreview || ''
-
-  try {
-    const response = await fetch(item.fileUrl)
-    if (response.ok) {
-      text = await response.text()
-    }
-  } catch {
-    // Keep preview text when the full file cannot be loaded.
+  const response = await fetch(item.fileUrl)
+  if (!response.ok) {
+    throw new Error('全文加载失败，请重试')
   }
-
-  return text
+  return response.text()
 }
 
 export function splitTextLines(text) {

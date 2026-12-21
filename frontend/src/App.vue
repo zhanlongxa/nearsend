@@ -1,40 +1,53 @@
 <template>
   <div class="container">
-    <AppHeader :config="config" />
+    <div v-if="!paired" class="card">
+      <h1>局域网互传</h1>
+      <p>扫描已连接设备上的入口二维码，或输入服务启动时提供的访问口令。</p>
+      <p v-if="connecting">正在连接...</p>
+      <form v-else @submit.prevent="handlePair">
+        <div class="field"><input v-model="pairToken" type="password" placeholder="访问口令" autocomplete="off" required /></div>
+        <button type="submit">连接设备</button>
+      </form>
+      <p v-if="pairError" role="alert">{{ pairError }}</p>
+    </div>
+    <template v-else>
+      <AppHeader :config="config" />
 
-    <div class="layout">
-      <div class="left">
-        <UploadPanel
-          :uploading="uploading"
-          :upload-progress="uploadProgress"
-          :upload-status-text="uploadStatusText"
-          :upload-result="uploadResult"
-          :upload-details="uploadDetails"
-          @upload="handleUpload"
+      <div class="layout">
+        <div class="left">
+          <UploadPanel
+            :uploading="uploading"
+            :upload-progress="uploadProgress"
+            :upload-status-text="uploadStatusText"
+            :upload-result="uploadResult"
+            :upload-details="uploadDetails"
+            @upload="handleUpload"
+          />
+          <TextPanel :submitting="submitting" @submit-text="handleTextSubmit" />
+        </div>
+
+        <RecordsPanel
+          v-model:active-kind="activeKind"
+          v-model:search-query="searchQuery"
+          :items="filteredItems"
+          :loading="loading"
+          @preview="openPreview"
+          @delete="handleDelete"
+          @copy-text="handleCopyText"
         />
-        <TextPanel :submitting="submitting" @submit-text="handleTextSubmit" />
       </div>
 
-      <RecordsPanel
-        v-model:active-kind="activeKind"
-        v-model:search-query="searchQuery"
-        :items="filteredItems"
-        :loading="loading"
-        @preview="openPreview"
-        @delete="handleDelete"
-        @copy-text="handleCopyText"
-      />
-    </div>
-
-    <PreviewModal :url="previewUrl" @close="closePreview" />
-    <ConfirmModal :state="confirmState" />
-    <ToastStack :toasts="toasts" />
+      <PreviewModal :url="previewUrl" @close="closePreview" />
+      <ConfirmModal :state="confirmState" />
+      <ToastStack :toasts="toasts" />
+    </template>
   </div>
 </template>
 
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
 import { fetchConfig } from './api/items'
+import { pairDevice, restoreSession } from './api/auth'
 import AppHeader from './components/AppHeader.vue'
 import ConfirmModal from './components/ConfirmModal.vue'
 import PreviewModal from './components/PreviewModal.vue'
@@ -51,10 +64,14 @@ import { useToast } from './composables/useToast'
 import { useUpload } from './composables/useUpload'
 
 const config = ref({ lanUrl: '', entryQrDataUrl: '' })
+const paired = ref(false)
+const connecting = ref(true)
+const pairToken = ref('')
+const pairError = ref('')
 const { toasts, showToast } = useToast()
 const { confirmState, askConfirm } = useConfirm()
 const { previewUrl, openPreview, closePreview } = usePreviewModal()
-const { items, loading, refreshItems, removeItem } = useItems({ showToast })
+const { items, loading, refreshItems, removeItem } = useItems({ showToast, enabled: paired })
 const { activeKind, searchQuery, filteredItems } = useRecordFilters(items)
 const {
   uploading,
@@ -75,8 +92,8 @@ async function loadConfig() {
 }
 
 async function handleUpload({ files, keyword, reset }) {
-  await uploadFiles(files, keyword)
-  reset()
+  const result = await uploadFiles(files, keyword)
+  if (result?.ok) reset()
 }
 
 async function handleTextSubmit({ text, keyword, reset }) {
@@ -106,12 +123,42 @@ function onKeydown(event) {
   }
 }
 
+async function handlePair() {
+  connecting.value = true
+  pairError.value = ''
+  try {
+    await pairDevice(pairToken.value.trim())
+    pairToken.value = ''
+    paired.value = true
+    await loadConfig()
+  } catch (error) {
+    pairError.value = error.message || '连接失败'
+  } finally {
+    connecting.value = false
+  }
+}
+
+async function restoreConnection() {
+  connecting.value = true
+  pairError.value = ''
+  try {
+    paired.value = await restoreSession()
+    if (paired.value) await loadConfig()
+  } catch (error) {
+    pairError.value = error.message || '连接失败'
+  } finally {
+    connecting.value = false
+  }
+}
+
 onMounted(() => {
-  loadConfig()
   document.addEventListener('keydown', onKeydown)
+  window.addEventListener('hashchange', restoreConnection)
+  restoreConnection()
 })
 
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('hashchange', restoreConnection)
 })
 </script>

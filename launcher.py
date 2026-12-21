@@ -67,8 +67,11 @@ def main():
         return
 
     from app import app
+    from lan_transfer.security import pairing_url
 
-    open_browser_later(f"http://{guess_lan_ip()}:{port}/")
+    with app.app_context():
+        url = pairing_url(app.config["PUBLIC_BASE_URL"] or f"http://{guess_lan_ip()}:{port}/")
+    open_browser_later(url)
     serve(app, host=host, port=port)
 
 

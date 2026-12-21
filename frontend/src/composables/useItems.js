@@ -1,25 +1,40 @@
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { deleteItem, listItems } from '../api/items'
 
-export function useItems({ showToast } = {}) {
+export function useItems({ showToast, enabled = ref(true) } = {}) {
   const items = ref([])
   const loading = ref(false)
   let pollTimer = null
+  let pending = null
+  let failures = 0
+  let disposed = false
 
   async function refreshItems({ silent } = {}) {
+    if (!enabled.value || disposed) return
+    if (pending) {
+      await pending
+      return refreshItems({ silent })
+    }
     const useSilent = silent ?? items.value.length > 0
     if (!useSilent) {
       loading.value = true
     }
-    try {
-      const data = await listItems()
-      items.value = data.items || []
-    } catch (error) {
-      showToast?.(error.message || '加载记录失败', 'err')
-    } finally {
-      if (!useSilent) {
-        loading.value = false
+    pending = (async () => {
+      try {
+        const data = await listItems()
+        if (!disposed && enabled.value) items.value = data.items || []
+        failures = 0
+      } catch (error) {
+        failures += 1
+        if (!useSilent) showToast?.(error.message || '加载记录失败', 'err')
+      } finally {
+        if (!useSilent) loading.value = false
       }
+    })()
+    try {
+      await pending
+    } finally {
+      pending = null
     }
   }
 
@@ -29,13 +44,25 @@ export function useItems({ showToast } = {}) {
     await refreshItems()
   }
 
-  onMounted(() => {
-    refreshItems()
-    pollTimer = window.setInterval(refreshItems, 10000)
-  })
+  async function poll() {
+    if (!enabled.value || disposed) return
+    if (!document.hidden) await refreshItems({ silent: items.value.length > 0 })
+    if (enabled.value && !disposed) {
+      pollTimer = window.setTimeout(poll, Math.min(60000, 10000 * (2 ** Math.min(failures, 3))))
+    }
+  }
+
+  function restartPolling() {
+    window.clearTimeout(pollTimer)
+    if (enabled.value && !disposed) poll()
+  }
+
+  watch(enabled, restartPolling)
+  onMounted(restartPolling)
 
   onUnmounted(() => {
-    if (pollTimer) window.clearInterval(pollTimer)
+    disposed = true
+    window.clearTimeout(pollTimer)
   })
 
   return { items, loading, refreshItems, removeItem }
