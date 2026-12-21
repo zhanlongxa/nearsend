@@ -14,7 +14,7 @@
       <AppHeader :config="config" />
 
       <div class="layout">
-        <div class="left" :class="{ 'mobile-hidden': mobileTab !== 'send' }">
+        <div class="left">
           <UploadPanel
             :uploading="uploading"
             :upload-progress="uploadProgress"
@@ -27,7 +27,6 @@
         </div>
 
         <RecordsPanel
-          :class="{ 'mobile-hidden': mobileTab !== 'records' }"
           v-model:active-kind="activeKind"
           v-model:search-query="searchQuery"
           :items="filteredItems"
@@ -38,10 +37,6 @@
         />
       </div>
 
-      <nav class="mobile-nav" aria-label="主导航">
-        <button :class="{ active: mobileTab === 'send' }" @click="mobileTab = 'send'">发送</button>
-        <button :class="{ active: mobileTab === 'records' }" @click="mobileTab = 'records'">传输记录</button>
-      </nav>
       <PreviewModal :url="previewUrl" @close="closePreview" />
       <ConfirmModal :state="confirmState" />
       <ToastStack :toasts="toasts" />
@@ -68,7 +63,6 @@ import { useTextSubmit } from './composables/useTextSubmit'
 import { useToast } from './composables/useToast'
 import { useUpload } from './composables/useUpload'
 
-const mobileTab = ref('send')
 const config = ref({ lanUrl: '', entryQrDataUrl: '' })
 const paired = ref(false)
 const connecting = ref(true)
@@ -99,7 +93,7 @@ async function loadConfig() {
 
 async function handleUpload({ files, keyword, reset }) {
   const result = await uploadFiles(files, keyword)
-  if (result) reset(result.failedFiles)
+  if (result?.ok) reset()
 }
 
 async function handleTextSubmit({ text, keyword, reset }) {

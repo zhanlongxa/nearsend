@@ -1,7 +1,7 @@
 import { ref } from 'vue'
-import { uploadFile } from '../api/upload.js'
+import { uploadFile } from '../api/upload'
 
-export function useUpload({ refreshItems, showToast, transfer = uploadFile } = {}) {
+export function useUpload({ refreshItems, showToast } = {}) {
   const uploading = ref(false)
   const uploadProgress = ref(0)
   const uploadStatusText = ref('等待上传')
@@ -20,16 +20,19 @@ export function useUpload({ refreshItems, showToast, transfer = uploadFile } = {
     let successCount = 0
     let failCount = 0
     let completedBytes = 0
-    const failedFiles = []
-    const totalBytes = files.reduce((sum, file) => sum + (file.size || 1), 0)
+    const totalBytes = files.reduce((sum, file) => sum + (file.size || 0), 0)
 
     for (let index = 0; index < files.length; index += 1) {
       const file = files[index]
-      const weight = file.size || 1
+      let lastLoaded = 0
       try {
-        await transfer(file, keyword, (loaded, total) => {
-          const percent = ((completedBytes + weight * loaded / Math.max(1, total)) / Math.max(1, totalBytes)) * 100
-          uploadProgress.value = Math.max(uploadProgress.value, Math.min(100, percent))
+        await uploadFile(file, keyword, (loaded, total) => {
+          const delta = Math.max(0, loaded - lastLoaded)
+          lastLoaded = loaded
+          completedBytes += delta
+          const base = totalBytes > 0 ? totalBytes : total
+          const percent = base > 0 ? (completedBytes / base) * 100 : ((index + loaded / Math.max(1, total)) / files.length) * 100
+          uploadProgress.value = Math.max(0, Math.min(100, percent))
           uploadStatusText.value = `上传中：${index + 1}/${files.length} - ${file.name}`
         })
 
@@ -37,12 +40,10 @@ export function useUpload({ refreshItems, showToast, transfer = uploadFile } = {
         uploadDetails.value.push({ ok: true, text: `成功：${file.name}` })
       } catch (error) {
         failCount += 1
-        failedFiles.push(file)
         uploadDetails.value.push({ ok: false, text: `失败：${file.name} - ${error.message}` })
       }
 
-      completedBytes += weight
-      uploadProgress.value = completedBytes / totalBytes * 100
+      uploadProgress.value = ((index + 1) / files.length) * 100
       uploadStatusText.value = `已完成：${index + 1}/${files.length}`
     }
 
@@ -53,7 +54,7 @@ export function useUpload({ refreshItems, showToast, transfer = uploadFile } = {
     uploading.value = false
     showToast?.(failCount ? '部分文件上传失败' : '上传完成', failCount ? 'err' : 'ok')
     await refreshItems?.()
-    return { ok: failCount === 0, successCount, failCount, failedFiles }
+    return { ok: failCount === 0, successCount, failCount }
   }
 
   return {
