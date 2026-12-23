@@ -1,7 +1,7 @@
 <template>
   <div class="container">
     <div v-if="!paired" class="card">
-      <h1>局域网互传</h1>
+      <h1>近传 NearSend</h1>
       <p>扫描已连接设备上的入口二维码，或输入服务启动时提供的访问口令。</p>
       <p v-if="connecting">正在连接...</p>
       <form v-else @submit.prevent="handlePair">

@@ -1,4 +1,4 @@
-# 局域网互传（quick--commit）
+# 近传 NearSend
 
 使用 Flask、Waitress 和 Vue 3 在同一局域网的电脑与手机之间传输文件、图片和文字。支持批量上传、文本复制、二维码和历史记录。
 
@@ -19,7 +19,13 @@ python launcher.py
 
 Windows 激活命令为 `.venv\Scripts\activate`。`launcher.py` 会选择 5001–5015 范围内的可用端口，并自动打开已带配对信息的浏览器地址。其他设备扫描页面上的入口二维码即可连接。
 
-也可运行 `python run_waitress.py`，在终端复制其输出的配对地址；macOS 的 `start.command` 使用这一入口。直接运行 `python app.py` 仅用于本机调试，默认不启用调试器、不向局域网开放。
+也可运行 `python run_waitress.py`，在终端复制其输出的配对地址。直接运行 `python app.py` 仅用于本机调试，默认不启用调试器、不向局域网开放。
+
+## 桌面启动
+
+macOS 双击「近传 NearSend.app」后，服务确认首页可用再打开默认浏览器。本机默认使用 127.0.0.1，手机仍通过局域网二维码连接。关闭网页不会停止服务，点 Dock 图标或再次双击应用即可重新打开网页。选中应用后按 ⌘Q 退出服务。
+
+从源码运行时，macOS 可双击 `start.command` 安装依赖并启动。重复点击图标重新打开网页需要使用打包的 .app。
 
 ## 配对与分享
 
@@ -32,7 +38,7 @@ Windows 激活命令为 `.venv\Scripts\activate`。`launcher.py` 会选择 5001�
 
 ## 存储与升级
 
-开发运行时数据保存在 `storage/`；打包版使用系统应用数据目录：macOS 为 `~/Library/Application Support/局域网互传`，Windows 为 `%LOCALAPPDATA%\局域网互传`。
+开发运行时数据保存在 `storage/`；为保留旧版记录，打包版继续使用系统应用数据目录：macOS 为 `~/Library/Application Support/局域网互传`，Windows 为 `%LOCALAPPDATA%\局域网互传`。
 
 记录保存在 `items.sqlite3`，文件保存在 `files/`。新增和删除使用 SQLite 事务，支持多线程、多进程访问；批量上传发生失败时会回滚本次记录并清理文件。
 

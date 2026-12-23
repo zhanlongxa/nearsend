@@ -1,4 +1,4 @@
-# 局域网互传前端
+# 近传 NearSend前端
 
 需要 Node.js 22.12+。使用 `npm ci` 安装依赖、`npm run dev` 启动开发服务、`npm test` 运行测试、`npm run build` 生成静态页面。
 

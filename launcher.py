@@ -1,78 +1,51 @@
-import os
 import socket
-import subprocess
 import sys
 import threading
-import time
 import webbrowser
+from http.client import HTTPConnection
 
-from waitress import serve
-
-from lan_transfer.services.network import guess_lan_ip
+from waitress import create_server
 
 
-def open_browser_later(url):
-    def _open():
-        time.sleep(1.2)
+def bind_listener(host="0.0.0.0", ports=range(5001, 5016)):
+    for port in ports:
         try:
-            subprocess.Popen(["open", url])
-        except Exception:
-            webbrowser.open(url)
-
-    threading.Thread(target=_open, daemon=True).start()
-
-
-def ensure_workdir():
-    # Packaged app should use executable-near directory as working dir.
-    if getattr(sys, "frozen", False):
-        executable = os.path.abspath(sys.executable)
-        if sys.platform == "darwin":
-            # .../YourApp.app/Contents/MacOS/<exe> -> use .app's parent dir
-            base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(executable))))
-        else:
-            # Windows/Linux onefile or onedir: keep data next to exe
-            base_dir = os.path.dirname(executable)
-    else:
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-    os.chdir(base_dir)
+            return socket.create_server((host, port))
+        except OSError as exc:
+            last_error = exc
+    raise RuntimeError("无法监听 5001–5015 端口，请检查是否已有互传服务运行。") from last_error
 
 
-def is_port_available(port):
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+def check_homepage(port):
+    conn = HTTPConnection("127.0.0.1", port, timeout=10)
     try:
-        sock.bind(("0.0.0.0", port))
-        return True
-    except OSError:
-        return False
+        conn.request("HEAD", "/")
+        if conn.getresponse().status != 200:
+            raise RuntimeError("首页不可用，请先构建 frontend/dist。")
     finally:
-        sock.close()
-
-
-def pick_port(start_port=5001, max_port=5015):
-    for port in range(start_port, max_port + 1):
-        if is_port_available(port):
-            return port
-    return None
+        conn.close()
 
 
 def main():
-    ensure_workdir()
-    default_port = 5001
-
-    host = "0.0.0.0"
-    port = default_port if is_port_available(default_port) else pick_port(default_port + 1)
-    if port is None:
-        # Last fallback: try opening default URL and exit.
-        open_browser_later(f"http://127.0.0.1:{default_port}/")
-        return
-
     from app import app
     from lan_transfer.security import pairing_url
 
-    with app.app_context():
-        url = pairing_url(app.config["PUBLIC_BASE_URL"] or f"http://{guess_lan_ip()}:{port}/")
-    open_browser_later(url)
-    serve(app, host=host, port=port)
+    with bind_listener() as listener:
+        port = listener.getsockname()[1]
+        server = create_server(app, sockets=[listener])
+        worker = threading.Thread(target=server.run, daemon=True)
+        worker.start()
+        check_homepage(port)
+        with app.app_context():
+            url = pairing_url(app.config["PUBLIC_BASE_URL"] or f"http://127.0.0.1:{port}/")
+
+        if sys.platform == "darwin" and getattr(sys, "frozen", False):
+            from mac_launcher import run_desktop
+            run_desktop(url)
+        else:
+            if not webbrowser.open(url):
+                raise RuntimeError("无法打开网页，请检查默认浏览器设置。")
+            worker.join()
 
 
 if __name__ == "__main__":

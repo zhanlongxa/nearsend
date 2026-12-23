@@ -40,7 +40,7 @@ if errorlevel 1 (
 )
 
 echo [4/5] 开始打包 exe...
-call ".venv-win\Scripts\pyinstaller.exe" --noconfirm --windowed --name "局域网互传" --icon "app_icon.ico" --add-data "frontend\dist;frontend\dist" launcher.py
+call ".venv-win\Scripts\pyinstaller.exe" --noconfirm --windowed --name "近传 NearSend" --icon "app_icon.ico" --add-data "frontend\dist;frontend\dist" launcher.py
 if errorlevel 1 (
     echo 打包失败
     pause
@@ -50,12 +50,12 @@ if errorlevel 1 (
 echo [5/5] 生成发布目录...
 if exist "release-win" rmdir /s /q "release-win"
 mkdir "release-win"
-xcopy /e /i /y "dist\局域网互传" "release-win\局域网互传" >nul
+xcopy /e /i /y "dist\近传 NearSend" "release-win\近传 NearSend" >nul
 copy /y "windows_readme.txt" "release-win\使用说明.txt" >nul
 
 echo.
 echo 打包完成！
-echo 产物目录: %cd%\release-win\局域网互传
+echo 产物目录: %cd%\release-win\近传 NearSend
 echo 可将 release-win 整个文件夹打包发给他人。
 echo.
 pause
