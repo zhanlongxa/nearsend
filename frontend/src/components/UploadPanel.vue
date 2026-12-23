@@ -29,6 +29,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { prepareUpload } from '../api/upload.js'
 import UploadProgress from './UploadProgress.vue'
 
 defineProps({
@@ -63,6 +64,7 @@ function updateFileText() {
     return
   }
 
+  prepareUpload(files[0])
   if (files.length === 1) {
     filePickerText.value = `已选择 1 个文件：${files[0].name}`
     return

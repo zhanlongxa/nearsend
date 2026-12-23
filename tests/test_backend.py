@@ -156,6 +156,15 @@ class TransferTests(unittest.TestCase):
                 self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
                 response.close()
 
+    def test_upload_does_not_scan_unrelated_image_plugins(self):
+        with patch.object(Image, "init", side_effect=AssertionError("full plugin scan")):
+            self.assertEqual(self.upload("document.png", b"%PDF-1.7")["kind"], "file")
+        for fmt in ("PNG", "JPEG", "GIF", "WEBP", "BMP", "TIFF", "ICO"):
+            with self.subTest(fmt=fmt):
+                buffer = io.BytesIO()
+                Image.new("RGB", (32, 32)).save(buffer, format=fmt)
+                self.assertEqual(self.upload("unknown.bin", buffer.getvalue())["kind"], "image")
+
     def test_verified_raster_image_and_text_keep_safe_preview_types(self):
         buffer = io.BytesIO()
         Image.new("RGB", (2, 2)).save(buffer, format="PNG")

@@ -8,6 +8,14 @@ export function useItems({ showToast, enabled = ref(true) } = {}) {
   let pending = null
   let failures = 0
   let disposed = false
+  // Keep confirmed uploads when a list request started before they were saved.
+  let duringRefresh = []
+
+  function addUploadedItem(item) {
+    if (disposed || !enabled.value || !item?.id) return
+    if (pending) duringRefresh.unshift(item)
+    items.value = [item, ...items.value.filter(row => row.id !== item.id)]
+  }
 
   async function refreshItems({ silent } = {}) {
     if (!enabled.value || disposed) return
@@ -22,7 +30,11 @@ export function useItems({ showToast, enabled = ref(true) } = {}) {
     pending = (async () => {
       try {
         const data = await listItems()
-        if (!disposed && enabled.value) items.value = data.items || []
+        if (!disposed && enabled.value) {
+          const rows = data.items || []
+          const ids = new Set(rows.map(row => row.id))
+          items.value = [...duringRefresh.filter(row => !ids.has(row.id)), ...rows]
+        }
         failures = 0
       } catch (error) {
         failures += 1
@@ -34,6 +46,7 @@ export function useItems({ showToast, enabled = ref(true) } = {}) {
     try {
       await pending
     } finally {
+      duringRefresh = []
       pending = null
     }
   }
@@ -65,5 +78,5 @@ export function useItems({ showToast, enabled = ref(true) } = {}) {
     window.clearTimeout(pollTimer)
   })
 
-  return { items, loading, refreshItems, removeItem }
+  return { items, loading, refreshItems, removeItem, addUploadedItem }
 }

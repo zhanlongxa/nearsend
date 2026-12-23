@@ -7,6 +7,8 @@ from urllib.parse import quote, urlencode, urlsplit
 
 from flask import current_app, request
 from PIL import Image, UnidentifiedImageError
+# Register the extra preview formats without loading every Pillow plugin on first upload.
+from PIL import IcoImagePlugin, TiffImagePlugin, WebPImagePlugin  # noqa: F401
 
 from ..config import get_paths
 from ..security import download_token, pairing_url
@@ -17,6 +19,10 @@ from .qr import build_qr_data_url
 
 TEXT_EXTENSIONS = {".txt", ".md", ".json", ".log", ".csv"}
 RASTER_FORMATS = {"PNG": "image/png", "JPEG": "image/jpeg", "GIF": "image/gif", "WEBP": "image/webp", "BMP": "image/bmp", "TIFF": "image/tiff", "ICO": "image/x-icon"}
+
+
+Image.preinit()
+PREVIEW_FORMATS = tuple(fmt for fmt in RASTER_FORMATS if fmt in Image.OPEN)
 
 
 def public_base_url():
@@ -75,7 +81,7 @@ def inspect_file(path, original_name):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(path) as image:
+            with Image.open(path, formats=PREVIEW_FORMATS) as image:
                 mime_type = RASTER_FORMATS.get(image.format)
                 image.verify()
                 if mime_type:
@@ -108,7 +114,7 @@ def create_uploaded_items(files, keyword):
             original_name = uploaded.filename.replace("\\", "/").rsplit("/", 1)[-1]
             path = os.path.join(get_paths().files_folder, item_id)
             paths.append(path)
-            uploaded.save(path)
+            uploaded.save(path, buffer_size=256 * 1024)
             pending.append(_record(path, original_name, keyword, item_id))
         add_item_records(pending)
         return pending

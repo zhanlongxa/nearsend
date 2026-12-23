@@ -71,7 +71,7 @@ const pairError = ref('')
 const { toasts, showToast } = useToast()
 const { confirmState, askConfirm } = useConfirm()
 const { previewUrl, openPreview, closePreview } = usePreviewModal()
-const { items, loading, refreshItems, removeItem } = useItems({ showToast, enabled: paired })
+const { items, loading, refreshItems, removeItem, addUploadedItem } = useItems({ showToast, enabled: paired })
 const { activeKind, searchQuery, filteredItems } = useRecordFilters(items)
 const {
   uploading,
@@ -80,7 +80,7 @@ const {
   uploadResult,
   uploadDetails,
   uploadFiles,
-} = useUpload({ refreshItems, showToast })
+} = useUpload({ addUploadedItem, showToast })
 const { submitting, sendText } = useTextSubmit({ refreshItems, showToast })
 
 async function loadConfig() {

@@ -88,7 +88,8 @@ def upload_file():
             raise BadRequest("文件名过长或包含无效字符")
     keyword = string_field(request.form, "keyword", current_app.config["MAX_KEYWORD_LENGTH"])
     items = create_uploaded_items(files, keyword)
-    responses = [build_item_response(item, public_base_url()) for item in items]
+    base = public_base_url()
+    responses = [build_item_response(item, base) for item in items]
     first = responses[0]
     return jsonify(count=len(items), fileUrl=first["fileUrl"], qrCodeUrl=first["qrCodeUrl"], item=first, items=responses)
 
