@@ -69,11 +69,11 @@ jobs:
 
       - name: Build macOS app
         run: |
-          pyinstaller --noconfirm --windowed --name "近传 NearSend" --osx-bundle-identifier com.zhanlongxa.nearsend --icon "icon.icns" --add-data "frontend/dist:frontend/dist" launcher.py
+          pyinstaller --noconfirm --windowed --name "NearSend" --osx-bundle-identifier com.zhanlongxa.nearsend --icon "icon.icns" --add-data "frontend/dist:frontend/dist" launcher.py
           cat > "dist/使用说明.txt" <<'EOF'
-          近传 NearSend（macOS 版）使用说明
+          NearSend（macOS 版）使用说明
           ===========================
-          1) 双击运行：近传 NearSend.app
+          1) 双击运行：NearSend.app
           2) 首次被拦截请在“隐私与安全性”里选择“仍要打开”
           3) 自动打开网页。关闭网页后，双击应用或点 Dock 图标即可重新打开。
           EOF
@@ -81,13 +81,13 @@ jobs:
       - name: Package macOS zip
         run: |
           cd dist
-          zip -r "近传 NearSend-mac.zip" "近传 NearSend.app" "使用说明.txt"
+          zip -r "NearSend-mac.zip" "NearSend.app" "使用说明.txt"
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
         with:
-          name: 近传 NearSend-mac
-          path: dist/近传 NearSend-mac.zip
+          name: NearSend-mac
+          path: dist/NearSend-mac.zip
 
   build-windows:
     needs: test
@@ -120,14 +120,14 @@ jobs:
       - name: Build Windows app
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --windowed --name "近传 NearSend" --icon "app_icon.ico" --add-data "frontend/dist;frontend/dist" launcher.py
-          New-Item -ItemType Directory -Force -Path "release-win\近传 NearSend" | Out-Null
-          Copy-Item -Recurse -Force "dist\近传 NearSend\*" "release-win\近传 NearSend\"
+          pyinstaller --noconfirm --windowed --name "NearSend" --icon "app_icon.ico" --add-data "frontend/dist;frontend/dist" launcher.py
+          New-Item -ItemType Directory -Force -Path "release-win\NearSend" | Out-Null
+          Copy-Item -Recurse -Force "dist\NearSend\*" "release-win\NearSend\"
           Copy-Item -Force "windows_readme.txt" "release-win\使用说明.txt"
-          Compress-Archive -Path "release-win\*" -DestinationPath "release-win\近传 NearSend-windows.zip" -Force
+          Compress-Archive -Path "release-win\*" -DestinationPath "release-win\NearSend-windows.zip" -Force
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: 近传 NearSend-windows
-          path: release-win/近传 NearSend-windows.zip
+          name: NearSend-windows
+          path: release-win/NearSend-windows.zip

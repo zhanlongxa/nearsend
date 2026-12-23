@@ -30,7 +30,7 @@ fi
 .venv/bin/pyinstaller \
   --noconfirm \
   --windowed \
-  --name "近传 NearSend" \
+  --name "NearSend" \
   --osx-bundle-identifier com.zhanlongxa.nearsend \
   --icon "$ICON_FILE" \
   --add-data "frontend/dist:frontend/dist" \
@@ -39,9 +39,9 @@ fi
 echo "4. 正在生成分发压缩包..."
 cd dist
 if [[ "$OSTYPE" == "darwin"* ]]; then
-  zip -r "近传 NearSend-mac.zip" "近传 NearSend.app"
+  zip -r "NearSend-mac.zip" "NearSend.app"
 else
-  zip -r "近传 NearSend-win.zip" "近传 NearSend"
+  zip -r "NearSend-win.zip" "NearSend"
 fi
 
 echo "构建完成！"

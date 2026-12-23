@@ -1,7 +1,7 @@
 <template>
   <div class="card hero">
     <div>
-      <h1>近传 NearSend</h1>
+      <h1>NearSend</h1>
       <div class="muted">同一页面支持手机/电脑互传文件、图片、文字并实时预览。</div>
     </div>
     <div v-if="config.lanUrl" class="hero-qr">

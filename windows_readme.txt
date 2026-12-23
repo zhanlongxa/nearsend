@@ -1,10 +1,10 @@
-近传 NearSend（Windows 版）使用说明
+NearSend（Windows 版）使用说明
 ==============================
 
 你拿到 release-win 文件夹后：
 
-1) 打开：release-win\近传 NearSend\
-2) 双击：近传 NearSend.exe
+1) 打开：release-win\NearSend\
+2) 双击：NearSend.exe
 3) 程序会自动打开浏览器页面
    本机自动配对；请使用页面入口二维码连接其他设备。
 4) 局域网其他设备访问：
@@ -21,4 +21,4 @@
 
 给非技术同事的最简步骤
 ----------------------
-双击 近传 NearSend.exe，然后看浏览器自动打开即可。
+双击 NearSend.exe，然后看浏览器自动打开即可。

@@ -21,7 +21,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='近传 NearSend',
+    name='NearSend',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -41,11 +41,11 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='近传 NearSend',
+    name='NearSend',
 )
 app = BUNDLE(
     coll,
-    name='近传 NearSend.app',
+    name='NearSend.app',
     icon='icon.icns',
     bundle_identifier='com.zhanlongxa.nearsend',
 )
